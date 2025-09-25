@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ExamHub - Grade 11 & 12 Papers</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { background-color: #0f1724; color: #e6eef6; }
+  .modal-bg { display: none; background-color: rgba(0,0,0,0.7); position: fixed; inset: 0; justify-content: center; align-items: center; z-index: 50; }
+  .msg { margin: 4px 0; padding: 6px 8px; border-radius: 8px; max-width: 80%; }
+  .msg.user { background-color: rgba(6,182,212,0.08); align-self: flex-end; }
+  .msg.ai { background-color: rgba(124,58,237,0.06); }
+  .msg:focus { outline: 2px solid #fff; }
+</style>
+</head>
+<body class="font-sans">
+<div class="container mx-auto p-6">
+  <header class="flex justify-between items-center mb-6">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-cyan-500 to-purple-600 flex items-center justify-center font-bold">EH</div>
+      <div>
+        <div class="font-bold text-lg">ExamHub</div>
+        <div class="text-gray-400 text-sm">Grade 11 & 12 Past Papers</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-3">
+      <button aria-label="Open AI Tutor" class="px-3 py-1 bg-cyan-600 text-black rounded" onclick="openAIModal()">AI Tutor</button>
+      <button aria-label="Purchase Premium Papers" class="px-3 py-1 bg-yellow-500 text-black rounded" onclick="openPricing()">Premium</button>
+    </div>
+  </header>
+
+  <section class="bg-gray-900 p-4 rounded-lg mb-6">
+    <h1 class="text-2xl font-bold mb-2">Download Past Exam Papers</h1>
+    <p class="text-gray-400 mb-4">Search and download question papers for Grade 11 & 12. Some premium papers require purchase.</p>
+    <div class="flex flex-wrap gap-2 mb-4">
+      <input id="search" aria-label="Search papers" placeholder="Search..." class="p-2 rounded bg-gray-800 border border-gray-700 flex-1" oninput="render()">
+      <select id="grade" aria-label="Filter by grade" class="p-2 rounded bg-gray-800 border border-gray-700" onchange="render()">
+        <option value="all">All Grades</option>
+        <option value="12">Grade 12</option>
+        <option value="11">Grade 11</option>
+      </select>
+      <select id="subject" aria-label="Filter by subject" class="p-2 rounded bg-gray-800 border border-gray-700" onchange="render()">
+        <option value="all">All Subjects</option>
+      </select>
+    </div>
+  </section>
+
+  <main>
+    <div id="grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4"></div>
+  </main>
+
+  <!-- AI Modal -->
+  <div id="modal" class="modal-bg flex" role="dialog" aria-modal="true" aria-labelledby="aiTitle">
+    <div class="bg-gray-900 p-4 rounded-lg w-full max-w-lg flex flex-col gap-2">
+      <div class="flex justify-between items-center">
+        <h2 id="aiTitle" class="font-bold">AI Tutor</h2>
+        <button aria-label="Close AI Tutor" class="px-2 py-1 bg-red-600 rounded" onclick="closeAIModal()">Close</button>
+      </div>
+      <div id="chat" class="h-64 overflow-y-auto bg-gray-800 p-2 rounded flex flex-col gap-1" role="log" aria-live="polite"></div>
+      <div class="flex gap-2 mt-2">
+        <input id="prompt" aria-label="Ask AI Tutor a question" class="flex-1 p-2 rounded bg-gray-800 border border-gray-700" placeholder="Ask a question..." onkeydown="if(event.key==='Enter') sendPrompt()">
+        <button class="bg-cyan-600 px-3 py-1 rounded text-black" onclick="sendPrompt()">Ask</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="text-gray-400 text-sm text-center mt-8">© <span id="year"></span> ExamHub • Monetization placeholders: Ads, Premium papers, Donations.</footer>
+</div>
+
+<script>
+const PAPERS = [
+  {id:1, title:'Physics Paper 1 - Grade 12 (2024)', grade:12, subject:'Physics', year:2024, type:'Paper', premium:false, url:'https://example.com/files/physics2024.pdf'},
+  {id:2, title:'Mathematics Paper 2 - Grade 12 (2023)', grade:12, subject:'Mathematics', year:2023, type:'Paper', premium:true, url:'https://example.com/files/math2023.pdf'},
+  {id:3, title:'Chemistry Paper 1 - Grade 11 (2022)', grade:11, subject:'Chemistry', year:2022, type:'Paper', premium:false, url:'https://example.com/files/chem2022.pdf'},
+  {id:4, title:'Biology Marking Scheme - Grade 12 (2021)', grade:12, subject:'Biology', year:2021, type:'Markscheme', premium:false, url:'https://example.com/files/bio2021.pdf'},
+  {id:5, title:'Computer Science Pack - Grade 11 (2020)', grade:11, subject:'Computer Science', year:2020, type:'Pack', premium:true, url:'https://example.com/files/cs2020.zip'}
+];
+
+const subjects = Array.from(new Set(PAPERS.map(p=>p.subject)));
+const subjectSelect = document.getElementById('subject');
+subjects.forEach(s=>{const o=document.createElement('option');o.value=s;o.textContent=s;subjectSelect.appendChild(o)});
+
+document.getElementById('year').textContent = new Date().getFullYear();
+
+function render(){
+  const q = document.getElementById('search').value.toLowerCase();
+  const grade = document.getElementById('grade').value;
+  const subject = document.getElementById('subject').value;
+  const grid = document.getElementById('grid');
+  grid.innerHTML='';
+  const filtered = PAPERS.filter(p=>{
+    if(grade!=='all' && String(p.grade)!==grade) return false;
+    if(subject!=='all' && p.subject!==subject) return false;
+    if(q && !p.title.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  if(filtered.length===0){grid.innerHTML='<div class="col-span-full p-4 text-gray-400">No papers found.</div>';return}
+  filtered.forEach(p=>{
+    const card = document.createElement('div');
+    card.className='p-4 rounded-lg border border-gray-700 bg-gray-900';
+    card.innerHTML=`
+      <div class="font-semibold">${p.title}</div>
+      <div class="text-sm text-gray-400">${p.subject} • Grade ${p.grade} • ${p.year}</div>
+      <div class="flex gap-2 mt-2">
+        <button class="px-2 py-1 bg-cyan-600 text-black rounded" onclick="downloadPaper(${p.id})">Download</button>
+      </div>`;
+    grid.appendChild(card);
+  });
+}
+
+function downloadPaper(id){
+  const p = PAPERS.find(x=>x.id===id);
+  if(p.premium && !isProUser()){
+    alert('This is a premium paper. Please purchase premium to download.');
+    openPricing();
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = p.url;
+  a.download = p.title;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+function isProUser(){ return localStorage.getItem('examhub_pro')==='1'; }
+function openPricing(){ if(confirm('Buy premium (demo)?')){ localStorage.setItem('examhub_pro','1'); alert('Premium activated'); render(); } }
+function openAIModal(){document.getElementById('modal').style.display='flex'; document.getElementById('prompt').focus();}
+function closeAIModal(){document.getElementById('modal').style.display='none';}
+
+const chatEl = document.getElementById('chat');
+async function sendPrompt(){
+  const input = document.getElementById('prompt');
+  const text = input.value.trim();
+  if(!text) return;
+  appendMsg(text,'user');
+  input.value='';
+  appendMsg('Thinking...','ai');
+
+  // Replace URL with your backend endpoint
+  try {
+    const res = await fetch('http://localhost:3001/api/ask', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({prompt:text})
+    });
+    const data = await res.json();
+    chatEl.lastChild.remove();
+    appendMsg(data.answer,'ai');
+  } catch(err){
+    chatEl.lastChild.remove();
+    appendMsg('Error connecting to AI','ai');
+  }
+}
+
+function appendMsg(text, who){
+  const d = document.createElement('div');
+  d.className='msg '+(who==='user'?'user':'ai');
+  d.tabIndex = 0;
+  d.textContent=text;
+  chatEl.appendChild(d);
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+
+render();
+</script>
+</body>
+</html>
